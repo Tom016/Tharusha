@@ -1,0 +1,145 @@
+.bento-lead { margin: 24px 0 56px; }
+.bento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-rows: minmax(170px, auto);
+  gap: 16px;
+}
+.tile {
+  --mx: 50%;
+  --my: 50%;
+  position: relative;
+  padding: 28px;
+  overflow: hidden;
+  transition: border-color 0.4s var(--ease), transform 0.5s var(--ease);
+  isolation: isolate;
+}
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+  background: radial-gradient(360px circle at var(--mx) var(--my), rgba(79, 209, 255, 0.12), transparent 60%);
+}
+.tile.amber::before { background: radial-gradient(360px circle at var(--mx) var(--my), rgba(255, 181, 71, 0.13), transparent 60%); }
+.tile:hover::before { opacity: 1; }
+.tile:hover { border-color: var(--line-strong); }
+.tile-kicker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tile-title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 34px);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  margin: 0 0 14px;
+}
+.tile-title.sm { font-size: clamp(21px, 1.8vw, 26px); }
+.tile-text { color: var(--muted); margin: 0; font-size: 15.5px; }
+.ico { width: 15px; height: 15px; }
+
+.t-lab { grid-column: span 4; grid-row: span 2; display: flex; flex-direction: column; }
+.t-stat { grid-column: span 2; }
+.t-edu { grid-column: span 2; }
+.t-certs { grid-column: span 3; }
+.t-net { grid-column: span 3; }
+.t-bar { grid-column: span 2; }
+.t-stack { grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; }
+.t-loc { grid-column: span 2; }
+
+.lab-list { list-style: none; padding: 0; margin: 8px 0 24px; display: grid; gap: 10px; }
+.lab-list li { color: var(--muted); font-size: 15.5px; }
+.lab-list span { color: var(--text); font-weight: 600; margin-right: 8px; }
+.lab-diagram {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lab-diagram span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 7px 12px;
+  border: 1px solid rgba(79, 209, 255, 0.3);
+  border-radius: 8px;
+  color: var(--cyan);
+  background: rgba(79, 209, 255, 0.05);
+  position: relative;
+  animation: blink 3s ease-in-out infinite;
+}
+.lab-diagram span:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  top: 50%;
+  width: 8px;
+  height: 1px;
+  background: rgba(79, 209, 255, 0.4);
+}
+@keyframes blink { 50% { background: rgba(79, 209, 255, 0.16); } }
+
+.stat {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(56px, 6vw, 84px);
+  letter-spacing: -0.05em;
+  line-height: 1;
+  margin: 0 0 12px;
+  background: linear-gradient(180deg, var(--text), #7a7a85);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cert-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.cert-list li { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.cert-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.cert-list strong { font-weight: 600; font-size: 15.5px; }
+.cert-list span { color: var(--dim); font-family: var(--font-mono); font-size: 12.5px; }
+
+.marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.marquee-track {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  animation: marquee 40s linear infinite;
+}
+.marquee-track span {
+  white-space: nowrap;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+.t-stack:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+.link-row { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.t-loc:hover .link-row { color: var(--cyan); }
+
+@media (max-width: 980px) {
+  .bento { grid-template-columns: repeat(2, 1fr); }
+  .t-lab, .t-certs, .t-net { grid-column: span 2; }
+  .t-lab { grid-row: auto; }
+  .t-stat, .t-edu, .t-bar, .t-stack, .t-loc { grid-column: span 1; }
+}
+@media (max-width: 600px) {
+  .bento { grid-template-columns: 1fr; }
+  .tile { grid-column: 1 / -1 !important; }
+}

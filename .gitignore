@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+.vite/
+*.tsbuildinfo
+
+# Original photo exports (web copies live in public/images/highlights)
+/[0-9].jpg
