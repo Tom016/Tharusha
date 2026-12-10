@@ -1,60 +1,77 @@
 /**
  * On-device background removal with transformers.js (Apache-2.0) and BiRefNet-lite (MIT).
- * Loaded only when someone uses the Background Remover; the model (~115 MB, fp16) downloads once from
- * Hugging Face and is cached by the browser. No image ever leaves the device.
+ *
+ * Stability rules (a WebGPU run on a high-res photo once took down macOS WindowServer):
+ *  - CPU/WASM runtime only, capped at 2 threads. Never WebGPU.
+ *  - The model loads once per page (module-level singleton) and is reused.
+ *  - Callers pass a small image (≤1280 px); every tensor is disposed right after use.
+ * The model (~224 MB, fp32 for the CPU runtime) downloads once from Hugging Face and is cached by the browser.
  */
-import { AutoModel, AutoProcessor, RawImage, env } from '@huggingface/transformers'
+import { AutoModel, AutoProcessor, RawImage, env, type Tensor } from '@huggingface/transformers'
 
 const MODEL_ID = 'onnx-community/BiRefNet_lite-ONNX'
+
 env.allowLocalModels = false
-
-type Loaded = { model: Awaited<ReturnType<typeof AutoModel.from_pretrained>>; processor: Awaited<ReturnType<typeof AutoProcessor.from_pretrained>>; device: string }
-let loading: Promise<Loaded> | null = null
-
-async function pickDevice(): Promise<'webgpu' | 'wasm'> {
-  try {
-    const gpu = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu
-    if (gpu && (await gpu.requestAdapter())) return 'webgpu'
-  } catch {
-    /* fall through */
-  }
-  return 'wasm'
+const onnxEnv = env.backends.onnx as { wasm?: { numThreads?: number; proxy?: boolean } }
+if (onnxEnv.wasm) {
+  onnxEnv.wasm.numThreads = 2 // only used when the page is cross-origin isolated; GitHub Pages runs 1 thread
+  onnxEnv.wasm.proxy = false
 }
+
+type Model = Awaited<ReturnType<typeof AutoModel.from_pretrained>>
+type Processor = Awaited<ReturnType<typeof AutoProcessor.from_pretrained>>
+let singleton: Promise<{ model: Model; processor: Processor }> | null = null
 
 export function loadModel(onProgress?: (pct: number, label: string) => void) {
-  if (!loading) {
-    loading = (async () => {
-      const device = await pickDevice()
-      const files = new Map<string, { loaded: number; total: number }>()
-      const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-        if (p.status === 'progress' && p.file && p.total) {
-          files.set(p.file, { loaded: p.loaded ?? 0, total: p.total })
-          const all = [...files.values()]
-          const pct = (all.reduce((s, f) => s + f.loaded, 0) / Math.max(1, all.reduce((s, f) => s + f.total, 0))) * 100
-          onProgress?.(pct, 'Downloading AI model (first time only)')
-        }
+  if (!singleton) {
+    const files = new Map<string, { loaded: number; total: number }>()
+    const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
+      if (p.status === 'progress' && p.file && p.total) {
+        files.set(p.file, { loaded: p.loaded ?? 0, total: p.total })
+        const all = [...files.values()]
+        const pct = (all.reduce((s, f) => s + f.loaded, 0) / Math.max(1, all.reduce((s, f) => s + f.total, 0))) * 100
+        onProgress?.(pct, 'Downloading AI model (first time only)')
       }
-      const [model, processor] = await Promise.all([
-        AutoModel.from_pretrained(MODEL_ID, { dtype: 'fp16', device, progress_callback }),
-        AutoProcessor.from_pretrained(MODEL_ID, {}),
-      ])
-      return { model, processor, device }
-    })().catch((e) => {
-      loading = null
-      throw e
-    })
+    }
+    singleton = Promise.all([
+      AutoModel.from_pretrained(MODEL_ID, { dtype: 'fp32', device: 'wasm', progress_callback }),
+      AutoProcessor.from_pretrained(MODEL_ID, {}),
+    ])
+      .then(([model, processor]) => ({ model, processor }))
+      .catch((e) => {
+        singleton = null // allow a retry after a failed download
+        throw e
+      })
   }
-  return loading
+  return singleton
 }
 
-/** Returns an alpha mask (0–255) at the image's own size. */
+const dispose = (...ts: unknown[]) => ts.forEach((t) => (t as Tensor | undefined)?.dispose?.())
+
+/** Alpha mask (one byte per pixel, 0–255) at the size of the image passed in. */
 export async function segment(blob: Blob, onProgress?: (pct: number, label: string) => void) {
   const { model, processor } = await loadModel(onProgress)
   onProgress?.(100, 'Finding the subject…')
   const image = await RawImage.fromBlob(blob)
-  const { pixel_values } = await (processor as unknown as (i: RawImage) => Promise<{ pixel_values: unknown }>)(image)
-  const out = (await (model as unknown as (x: object) => Promise<Record<string, { sigmoid: () => { mul: (n: number) => { to: (t: string) => unknown } } }[]>>)({ input_image: pixel_values }))
-  const tensor = (out.output_image ?? Object.values(out)[0])[0]
-  const mask = await RawImage.fromTensor(tensor.sigmoid().mul(255).to('uint8') as Parameters<typeof RawImage.fromTensor>[0]).resize(image.width, image.height)
-  return { data: mask.data as Uint8ClampedArray | Uint8Array, width: image.width, height: image.height }
+  const inputs = (await (processor as unknown as (i: RawImage) => Promise<{ pixel_values: Tensor }>)(image)) as { pixel_values: Tensor }
+  let outputs: Record<string, Tensor | Tensor[]> | null = null
+  let prob: Tensor | null = null
+  let bytes: Tensor | null = null
+  try {
+    outputs = (await (model as unknown as (x: object) => Promise<Record<string, Tensor>>)({ input_image: inputs.pixel_values })) as Record<string, Tensor>
+    const out = (outputs.output_image ?? Object.values(outputs)[0]) as Tensor
+    const first = (out as unknown as { [i: number]: Tensor })[0]
+    prob = first.sigmoid()
+    const scaled = prob.mul(255)
+    bytes = scaled.to('uint8')
+    dispose(scaled, first)
+    const mask = RawImage.fromTensor(bytes).resize(image.width, image.height)
+    const m = await mask
+    const channels = m.data.length / (m.width * m.height)
+    const alpha = new Uint8ClampedArray(m.width * m.height)
+    for (let i = 0; i < alpha.length; i++) alpha[i] = m.data[i * channels]
+    return { alpha, width: m.width, height: m.height }
+  } finally {
+    dispose(inputs.pixel_values, prob, bytes, ...(outputs ? Object.values(outputs).flat() : []))
+  }
 }

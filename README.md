@@ -72,9 +72,13 @@ headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded ch
 | **PRO** Client Photo Proofing & Selection Sheet | self-contained HTML gallery + pdf-lib contact sheet |
 | **PRO** HD Background Remover & Product Studio | transformers.js (Apache-2.0) + BiRefNet-lite (MIT) |
 
-The background remover downloads its AI model (`onnx-community/BiRefNet_lite-ONNX`, fp16, about 115 MB) from
-Hugging Face the first time someone uses it; the browser caches it afterwards. It uses WebGPU when available
-and falls back to WebAssembly (slower). Photos never leave the device. The ONNX runtime `.wasm` (~27 MB) is
+The background remover downloads its AI model (`onnx-community/BiRefNet_lite-ONNX`, fp32, about 224 MB) from
+Hugging Face the first time someone uses it; the browser caches it afterwards. To avoid GPU/memory crashes on
+high-res photos it runs on the CPU only (ONNX WebAssembly, `numThreads = 2`; threads only apply when the page is
+cross-origin isolated, so on GitHub Pages it runs on one thread). The model only ever sees a copy downscaled to
+1280 px; the mask is upscaled with a slight feather for the HD export (max 4096 px). Uploads over 15 MB are
+compressed in the browser first (JPG/PNG/WebP only). The model is loaded once per page and its tensors, canvases
+and blob URLs are released after each run. Photos never leave the device. The ONNX runtime `.wasm` (~27 MB) is
 emitted into `dist/assets` but is only fetched when the remover runs.
 
 To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`
