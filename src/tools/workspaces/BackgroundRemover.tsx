@@ -92,10 +92,71 @@ function applyMask(photo: HTMLCanvasElement, mask: HTMLCanvasElement) {
 }
 
 type Job = { name: string; source: Blob; natural: { width: number; height: number }; mask: HTMLCanvasElement; preview: HTMLCanvasElement; note?: string }
+type Step = { n: 1 | 2 | 3; pct?: number; detail?: string }
+const STEPS = ['Caching AI model', 'Optimizing image size for your device', 'Removing background'] as const
+
+function GuideBanner() {
+  return (
+    <section className="bg-guide" aria-labelledby="bg-guide-title">
+      <h3 id="bg-guide-title">How it works &amp; best results</h3>
+      <div className="bg-guide-grid">
+        <div>
+          <h4><span className="dot cyan" aria-hidden="true" />100% on-device AI</h4>
+          <p>
+            The cutout runs in your browser’s memory. Your photos are never uploaded to a server. The first run downloads the
+            AI model (about 224 MB) and caches it, so it can take a minute or more on a slow connection; after that it starts
+            in seconds.
+          </p>
+        </div>
+        <div>
+          <h4><span className="dot amber" aria-hidden="true" />Smart auto-sizing</h4>
+          <p>
+            Large photos (24 MP+ camera files, or anything over 15 MB) are handled for you: the AI works on a 1280 px copy
+            (long edge), which keeps the browser responsive and greatly lowers the risk of running out of memory on laptops and
+            phones. The HD download is rebuilt from your photo at up to 4096 px, with the cutout edge smoothly upscaled.
+          </p>
+        </div>
+      </div>
+      <div className="bg-guide-tips">
+        <h4>3 quick tips for clean cutouts</h4>
+        <ol>
+          <li>Use photos with clear contrast between the subject and the background.</li>
+          <li>
+            Need exact dimensions? Resize big camera JPEGs with the free <a href="#image-optimizer">Image Optimizer</a> first
+            (browsers can’t open RAW files like .CR2 or .NEF, so export a JPEG from your camera app).
+          </li>
+          <li>On a phone, keep only one heavy tab open when processing several high-res shots.</li>
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+function StepList({ step }: { step: Step }) {
+  return (
+    <div className="bg-progress" role="status" aria-live="polite">
+      <ol className="bg-steps">
+        {STEPS.map((label, i) => {
+          const n = i + 1
+          const state = n < step.n ? 'done' : n === step.n ? 'active' : 'todo'
+          return (
+            <li key={label} className={`is-${state}`}>
+              <span className="bg-step-n">{state === 'done' ? '✓' : `${n}/3`}</span>
+              <span>{label}{state === 'active' ? '…' : ''}</span>
+              {state === 'active' && step.detail && <span className="bg-step-detail">{step.detail}</span>}
+            </li>
+          )
+        })}
+      </ol>
+      {step.pct !== undefined && <div className="meter"><span className="good" style={{ width: `${Math.max(4, step.pct)}%` }} /></div>}
+    </div>
+  )
+}
 
 export default function BackgroundRemover() {
   const [job, setJob] = useState<Job | null>(null)
-  const [status, setStatus] = useState<{ pct: number; label: string } | null>(null)
+  const [status, setStatus] = useState<Step | null>(null)
+  const [resized, setResized] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [o, setO] = useState<Opts>({ backdrop: 'studio', color: '#f4efe6', shadow: true, shadowStrength: 0.5 })
@@ -121,30 +182,46 @@ export default function BackgroundRemover() {
     setJob(null)
     setError('')
     setNotice('')
-    setStatus({ pct: 0, label: 'Preparing photo…' })
+    setResized('')
     let work: HTMLCanvasElement | null = null
     try {
-      // 15 MB guardrail: re-compress big camera JPEGs (≤4096 px, q0.9) before anything else touches them.
+      if (f.size > LIMITS.maxUploadBytes && !/^image\/(jpeg|jpg|webp|png|avif)$/.test(f.type))
+        throw new Error(`Files over 15 MB must be JPG, PNG or WebP (this one is ${formatBytes(f.size)}).`)
+
+      // 1/3 Load (or download + cache) the model before any big pixels are in memory.
+      setStatus({ n: 1, detail: 'Loading the engine' })
+      const { loadModel, segment } = await import('./bgEngine')
+      let downloading = false
+      await loadModel((pct) => {
+        downloading = true
+        setStatus({ n: 1, pct, detail: `Fetching the model (about 224 MB on first run, cached after) · ${Math.round(pct)}%` })
+      })
+      if (!downloading) setStatus({ n: 1, detail: 'Already cached' })
+
+      // 2/3 15 MB guardrail (re-compress big files, ≤4096 px, q0.9), then a ≤1280 px copy for the AI.
+      setStatus({ n: 2 })
       let source: Blob = f
       let note = ''
+      let original: { width: number; height: number } | null = null
       if (f.size > LIMITS.maxUploadBytes) {
-        if (!/^image\/(jpeg|jpg|webp|png|avif)$/.test(f.type)) throw new Error(`Files over 15 MB must be JPG, PNG or WebP (this one is ${formatBytes(f.size)}).`)
         const big = await decodeScaled(f, LIMITS.compressEdge)
+        original = big.natural
         source = await toBlob(big.canvas, 'image/jpeg', 0.9)
         release(big.canvas)
         note = `Large photo (${formatBytes(f.size)}) was compressed to ${formatBytes(source.size)} in your browser before processing.`
         setNotice(note)
       }
       setOrigUrl(URL.createObjectURL(source))
-
-      // The model only ever sees ≤1280 px.
       const small = await decodeScaled(source, LIMITS.inferenceEdge)
+      original = original ?? small.natural
       work = small.canvas
+      if (work.width < original.width || work.height < original.height)
+        setResized(`Auto-optimized from ${original.width}×${original.height} to ${work.width}×${work.height} for smooth on-device processing`)
       const workBlob = await toBlob(work, 'image/png')
 
-      setStatus({ pct: 0, label: 'Loading AI engine…' })
-      const { segment } = await import('./bgEngine')
-      const { alpha, width, height } = await segment(workBlob, (pct, label) => setStatus({ pct, label }))
+      // 3/3 Cutout.
+      setStatus({ n: 3, detail: 'Runs on your CPU, so larger photos take a little longer' })
+      const { alpha, width, height } = await segment(workBlob)
 
       // Low-res mask as an alpha-only canvas (kept for the HD export).
       const mask = canvasOf(width, height)
@@ -162,6 +239,7 @@ export default function BackgroundRemover() {
       console.error(e)
       release(work)
       setStatus(null)
+      setResized('')
       const msg = (e as Error)?.message || ''
       setError(
         msg.startsWith('Files over')
@@ -192,6 +270,7 @@ export default function BackgroundRemover() {
     setJob(null)
     setOrigUrl('')
     setNotice('')
+    setResized('')
   }
 
   const BACKDROPS: [Backdrop, string][] = [['transparent', 'Transparent'], ['white', 'Pure white'], ['studio', 'Dark studio'], ['color', 'Colour']]
@@ -204,18 +283,15 @@ export default function BackgroundRemover() {
     <div className="ws-body">
       {!job && !status && (
         <>
+          <GuideBanner />
           <DropZone accept="image/jpeg,image/png,image/webp,image/avif" label="Drop a product or portrait photo" hint="JPG, PNG, WebP · up to 15 MB (bigger JPEGs are compressed first)" onFiles={run} />
-          <p className="ws-note">
-            Runs fully on your device on the CPU (no GPU), so it stays stable on Macs and phones. The AI sees a 1280 px copy; the
-            export is up to 4096 px. First use downloads the model (about 224 MB, then cached).
-          </p>
         </>
       )}
-      {notice && <p className="ok-note">{notice}</p>}
-      {status && (
-        <div className="bg-progress" role="status">
-          <span>{status.label}</span>
-          <div className="meter"><span className="good" style={{ width: `${Math.max(4, status.pct)}%` }} /></div>
+      {status && <StepList step={status} />}
+      {(resized || notice) && (
+        <div className="bg-pills">
+          {resized && <span className="bg-pill">{resized}</span>}
+          {notice && <span className="bg-pill amber">{notice}</span>}
         </div>
       )}
       {error && (
