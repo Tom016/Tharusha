@@ -1,19 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
 import DropZone from '../DropZone'
 import { ProExportButton } from '../pro/ProStatus'
-import { baseName, downloadBlob } from '../util'
+import { baseName, downloadBlob, formatBytes } from '../util'
 
 type Backdrop = 'transparent' | 'white' | 'studio' | 'color'
 type Opts = { backdrop: Backdrop; color: string; shadow: boolean; shadowStrength: number }
 
-/** Composite the cutout onto the chosen backdrop at the requested scale. */
-function compose(target: HTMLCanvasElement, cutout: HTMLCanvasElement, o: Opts, scale = 1) {
-  const W = Math.round(cutout.width * scale)
-  const H = Math.round(cutout.height * scale)
+// Memory guardrails. A 48 MP photo is ~190 MB of raw pixels per canvas, so nothing big is ever kept around.
+export const LIMITS = {
+  inferenceEdge: 1280, // the AI only ever sees ≤1280 px
+  exportEdge: 4096, // HD export cap (~67 MB of pixels, released right after the PNG is encoded)
+  maxUploadBytes: 15 * 1024 * 1024, // larger JPEGs are re-compressed in the browser first
+  compressEdge: 4096,
+}
+
+const canvasOf = (w: number, h: number) => {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  return c
+}
+/** Give the GPU-backed canvas memory back right away instead of waiting for GC. */
+const release = (...cs: (HTMLCanvasElement | null | undefined)[]) => cs.forEach((c) => c && ((c.width = 0), (c.height = 0)))
+const toBlob = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<Blob>((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('encode'))), type, q))
+
+/** Decode + downscale in one go. The full-size bitmap is closed immediately. */
+async function decodeScaled(src: Blob, maxEdge: number) {
+  const bmp = await createImageBitmap(src, { imageOrientation: 'from-image' })
+  const s = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height))
+  const c = canvasOf(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)))
+  const ctx = c.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bmp, 0, 0, c.width, c.height)
+  const natural = { width: bmp.width, height: bmp.height }
+  bmp.close()
+  return { canvas: c, natural }
+}
+
+/** Upscale the low-res mask to the target size with a slight feather so edges don't look jagged. */
+function featheredMask(mask: HTMLCanvasElement, w: number, h: number) {
+  const out = canvasOf(w, h)
+  const ctx = out.getContext('2d')!
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  const feather = Math.max(0.6, (w / mask.width) * 0.6)
+  if ('filter' in ctx) ctx.filter = `blur(${feather.toFixed(2)}px)`
+  ctx.drawImage(mask, 0, 0, w, h)
+  if ('filter' in ctx) ctx.filter = 'none'
+  return out
+}
+
+function compose(target: HTMLCanvasElement, cutout: HTMLCanvasElement, o: Opts) {
+  const W = cutout.width
+  const H = cutout.height
   target.width = W
   target.height = H
   const ctx = target.getContext('2d')!
-  ctx.clearRect(0, 0, W, H)
   if (o.backdrop === 'white') {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, W, H)
@@ -28,93 +70,148 @@ function compose(target: HTMLCanvasElement, cutout: HTMLCanvasElement, o: Opts, 
     ctx.fillRect(0, 0, W, H)
   }
   if (o.shadow) {
-    ctx.save()
     const s = Math.min(W, H)
+    ctx.save()
     ctx.shadowColor = `rgba(0,0,0,${0.18 + o.shadowStrength * 0.4})`
     ctx.shadowBlur = s * (0.02 + o.shadowStrength * 0.05)
     ctx.shadowOffsetY = s * (0.01 + o.shadowStrength * 0.025)
-    ctx.drawImage(cutout, 0, 0, W, H)
+    ctx.drawImage(cutout, 0, 0)
     ctx.restore()
-  } else {
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(cutout, 0, 0, W, H)
-  }
+  } else ctx.drawImage(cutout, 0, 0)
 }
 
+/** Photo × mask → transparent cutout, without reading HD pixels back into JS. */
+function applyMask(photo: HTMLCanvasElement, mask: HTMLCanvasElement) {
+  const m = featheredMask(mask, photo.width, photo.height)
+  const ctx = photo.getContext('2d')!
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.drawImage(m, 0, 0)
+  ctx.globalCompositeOperation = 'source-over'
+  release(m)
+  return photo
+}
+
+type Job = { name: string; source: Blob; natural: { width: number; height: number }; mask: HTMLCanvasElement; preview: HTMLCanvasElement; note?: string }
+
 export default function BackgroundRemover() {
-  const [file, setFile] = useState<File | null>(null)
+  const [job, setJob] = useState<Job | null>(null)
   const [status, setStatus] = useState<{ pct: number; label: string } | null>(null)
   const [error, setError] = useState('')
-  const [cutout, setCutout] = useState<HTMLCanvasElement | null>(null)
+  const [notice, setNotice] = useState('')
   const [o, setO] = useState<Opts>({ backdrop: 'studio', color: '#f4efe6', shadow: true, shadowStrength: 0.5 })
   const [compare, setCompare] = useState(false)
   const [origUrl, setOrigUrl] = useState('')
   const preview = useRef<HTMLCanvasElement>(null)
+  const jobRef = useRef<Job | null>(null)
   const set = (p: Partial<Opts>) => setO((x) => ({ ...x, ...p }))
 
+  // Revoke the old preview URL whenever it changes and when the tool closes.
   useEffect(() => () => { if (origUrl) URL.revokeObjectURL(origUrl) }, [origUrl])
-  // Warm up the engine code (not the model) as soon as the tool opens.
+  // Free canvases from the previous job, and on close.
   useEffect(() => {
-    import('./bgEngine').catch(() => {})
-  }, [])
+    const prev = jobRef.current
+    jobRef.current = job
+    if (prev && prev !== job) release(prev.mask, prev.preview)
+  }, [job])
+  useEffect(() => () => { const j = jobRef.current; if (j) release(j.mask, j.preview) }, [])
+  // Warm up the engine code (not the model) when the tool opens.
+  useEffect(() => { import('./bgEngine').catch(() => {}) }, [])
 
   const run = async ([f]: File[]) => {
-    setFile(f)
-    setCutout(null)
+    setJob(null)
     setError('')
-    setOrigUrl(URL.createObjectURL(f))
-    setStatus({ pct: 0, label: 'Loading AI engine…' })
+    setNotice('')
+    setStatus({ pct: 0, label: 'Preparing photo…' })
+    let work: HTMLCanvasElement | null = null
     try {
-      // Normalise orientation/size first; very large photos are capped at 4096 px to keep memory sane.
-      const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' })
-      const s = Math.min(1, 4096 / Math.max(bmp.width, bmp.height))
-      const src = document.createElement('canvas')
-      src.width = Math.round(bmp.width * s)
-      src.height = Math.round(bmp.height * s)
-      src.getContext('2d')!.drawImage(bmp, 0, 0, src.width, src.height)
-      bmp.close()
-      const srcBlob = await new Promise<Blob>((r) => src.toBlob((b) => r(b!), 'image/png'))
+      // 15 MB guardrail: re-compress big camera JPEGs (≤4096 px, q0.9) before anything else touches them.
+      let source: Blob = f
+      let note = ''
+      if (f.size > LIMITS.maxUploadBytes) {
+        if (!/^image\/(jpeg|jpg|webp|png|avif)$/.test(f.type)) throw new Error(`Files over 15 MB must be JPG, PNG or WebP (this one is ${formatBytes(f.size)}).`)
+        const big = await decodeScaled(f, LIMITS.compressEdge)
+        source = await toBlob(big.canvas, 'image/jpeg', 0.9)
+        release(big.canvas)
+        note = `Large photo (${formatBytes(f.size)}) was compressed to ${formatBytes(source.size)} in your browser before processing.`
+        setNotice(note)
+      }
+      setOrigUrl(URL.createObjectURL(source))
 
+      // The model only ever sees ≤1280 px.
+      const small = await decodeScaled(source, LIMITS.inferenceEdge)
+      work = small.canvas
+      const workBlob = await toBlob(work, 'image/png')
+
+      setStatus({ pct: 0, label: 'Loading AI engine…' })
       const { segment } = await import('./bgEngine')
-      const mask = await segment(srcBlob, (pct, label) => setStatus({ pct, label }))
+      const { alpha, width, height } = await segment(workBlob, (pct, label) => setStatus({ pct, label }))
 
-      const ctx = src.getContext('2d')!
-      const img = ctx.getImageData(0, 0, src.width, src.height)
-      const channels = mask.data.length / (mask.width * mask.height)
-      for (let i = 0, j = 3; i < mask.width * mask.height; i++, j += 4) img.data[j] = mask.data[i * channels]
-      ctx.putImageData(img, 0, 0)
-      setCutout(src)
+      // Low-res mask as an alpha-only canvas (kept for the HD export).
+      const mask = canvasOf(width, height)
+      const mctx = mask.getContext('2d')!
+      const md = mctx.createImageData(width, height)
+      for (let i = 0, j = 3; i < alpha.length; i++, j += 4) md.data[j] = alpha[i]
+      mctx.putImageData(md, 0, 0)
+
+      // Preview cutout at working size.
+      const previewCut = applyMask(work, mask)
+      work = null
+      setJob({ name: f.name, source, natural: small.natural, mask, preview: previewCut, note })
       setStatus(null)
     } catch (e) {
       console.error(e)
+      release(work)
       setStatus(null)
-      setError('The AI model couldn’t load or run in this browser. Check your connection (the model downloads once, ~115 MB) or try Chrome/Edge on a computer.')
+      const msg = (e as Error)?.message || ''
+      setError(
+        msg.startsWith('Files over')
+          ? msg
+          : 'The AI model couldn’t load or run in this browser. Check your connection (the model downloads once, about 224 MB) and try again.',
+      )
     }
   }
 
   useEffect(() => {
-    if (!cutout || !preview.current) return
-    compose(preview.current, cutout, o, Math.min(1, 1000 / Math.max(cutout.width, cutout.height)))
-  }, [cutout, o])
+    if (job && preview.current) compose(preview.current, job.preview, o)
+  }, [job, o])
 
   const exportPng = async () => {
-    if (!cutout || !file) return
-    const c = document.createElement('canvas')
-    compose(c, cutout, o, 1)
-    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'))
-    downloadBlob(blob, `${baseName(file.name)}-${o.backdrop === 'transparent' ? 'cutout' : o.backdrop}.png`)
+    if (!job) return
+    // Build the HD cutout only now, then release every big canvas as soon as the PNG exists.
+    const { canvas: photo } = await decodeScaled(job.source, LIMITS.exportEdge)
+    const cut = applyMask(photo, job.mask)
+    const out = canvasOf(cut.width, cut.height)
+    compose(out, cut, o)
+    release(cut)
+    const blob = await toBlob(out, 'image/png')
+    release(out)
+    downloadBlob(blob, `${baseName(job.name)}-${o.backdrop === 'transparent' ? 'cutout' : o.backdrop}.png`)
+  }
+
+  const reset = () => {
+    setJob(null)
+    setOrigUrl('')
+    setNotice('')
   }
 
   const BACKDROPS: [Backdrop, string][] = [['transparent', 'Transparent'], ['white', 'Pure white'], ['studio', 'Dark studio'], ['color', 'Colour']]
+  const exportSize = job ? (() => {
+    const s = Math.min(1, LIMITS.exportEdge / Math.max(job.natural.width, job.natural.height))
+    return `${Math.round(job.natural.width * s)} × ${Math.round(job.natural.height * s)}`
+  })() : ''
 
   return (
     <div className="ws-body">
-      {!file && (
+      {!job && !status && (
         <>
-          <DropZone accept="image/jpeg,image/png,image/webp,image/avif" label="Drop a product or portrait photo" hint="JPG, PNG, WebP" onFiles={run} />
-          <p className="ws-note">Runs fully on your device. The first cutout downloads an AI model (about 115 MB, then cached). Fastest in Chrome or Edge with WebGPU.</p>
+          <DropZone accept="image/jpeg,image/png,image/webp,image/avif" label="Drop a product or portrait photo" hint="JPG, PNG, WebP · up to 15 MB (bigger JPEGs are compressed first)" onFiles={run} />
+          <p className="ws-note">
+            Runs fully on your device on the CPU (no GPU), so it stays stable on Macs and phones. The AI sees a 1280 px copy; the
+            export is up to 4096 px. First use downloads the model (about 224 MB, then cached).
+          </p>
         </>
       )}
+      {notice && <p className="ok-note">{notice}</p>}
       {status && (
         <div className="bg-progress" role="status">
           <span>{status.label}</span>
@@ -124,10 +221,10 @@ export default function BackgroundRemover() {
       {error && (
         <div className="ws-actions">
           <p className="err">{error}</p>
-          <button className="btn btn-ghost btn-sm" onClick={() => { setFile(null); setError('') }}>Try another photo</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => { setError(''); reset() }}>Try another photo</button>
         </div>
       )}
-      {cutout && file && (
+      {job && (
         <div className="frame-layout">
           <div className="frame-preview">
             <div className={`bg-stage ${o.backdrop === 'transparent' ? 'checker' : ''}`}>
@@ -155,10 +252,10 @@ export default function BackgroundRemover() {
               </label>
             )}
             <div className="ws-actions row">
-              <ProExportButton label="full-resolution PNG" onExport={exportPng}>Download full-res PNG</ProExportButton>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setFile(null); setCutout(null) }}>New photo</button>
+              <ProExportButton label="full-resolution PNG" onExport={exportPng}>Download HD PNG</ProExportButton>
+              <button className="btn btn-ghost btn-sm" onClick={reset}>New photo</button>
             </div>
-            <p className="small dim mono">{cutout.width} × {cutout.height} px · PNG{o.backdrop === 'transparent' ? ' with transparency' : ''}</p>
+            <p className="small dim mono">Export {exportSize} px · PNG{o.backdrop === 'transparent' ? ' with transparency' : ''}</p>
           </div>
         </div>
       )}
