@@ -339,8 +339,13 @@ input[type='range']:disabled { opacity: 0.35; }
 .btn-amber:hover { box-shadow: 0 14px 44px -10px rgba(255, 181, 71, 0.75); }
 .btn .lock { width: 15px; height: 15px; margin-left: 2px; opacity: 0.8; }
 .pro-uses { font-family: var(--font-mono); font-size: 10.5px; opacity: 0.7; margin-left: 2px; }
-.filter-chip:nth-child(2) { color: var(--amber); }
-.filter-chip:nth-child(2).on { background: var(--amber); color: #1a1100; }
+.filter-chip.is-pro { color: var(--amber); }
+.filter-chip.is-pro.on { background: var(--amber); color: #1a1100; }
+.free-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em;
+  color: var(--cyan); border: 1px solid rgba(79, 209, 255, 0.4); background: rgba(79, 209, 255, 0.08);
+}
 
 .nav-right { display: inline-flex; align-items: center; gap: 8px; }
 .badge-short { display: none; }
@@ -456,3 +461,43 @@ input[type='range']:disabled { opacity: 0.35; }
 @media (max-width: 680px) {
   .drinks-stats .stat { font-size: 22px; }
 }
+
+/* PC power */
+.cyan-text { color: var(--cyan); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; width: fit-content; }
+.stepper button { width: 38px; height: 38px; border: 0; background: rgba(255, 255, 255, 0.04); color: var(--text); cursor: pointer; font-size: 18px; }
+.stepper button:disabled { opacity: 0.3; cursor: default; }
+.stepper output { min-width: 40px; text-align: center; }
+.power-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.power-bars li { display: grid; grid-template-columns: minmax(0, 1.4fr) 2fr 56px; gap: 10px; align-items: center; font-size: 13.5px; }
+.power-bars li > span:last-child { text-align: right; color: var(--muted); }
+.power-bars .bar { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.power-bars .bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), #9adfff); }
+.balance { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.balance li { display: grid; grid-template-columns: 56px 1fr; gap: 10px; font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); }
+.balance li.ok { border-color: rgba(61, 220, 151, 0.35); }
+.balance li.ok b { color: #8ff0c4; }
+.balance li.cpu { border-color: rgba(255, 181, 71, 0.4); }
+.balance li.cpu b { color: var(--amber); }
+.balance li.gpu b { color: var(--cyan); }
+.drinks-cta.cyan { background: linear-gradient(100deg, rgba(79, 209, 255, 0.09), rgba(79, 209, 255, 0.02)); border-color: rgba(79, 209, 255, 0.25); }
+.drinks-cta.cyan:hover { border-color: rgba(79, 209, 255, 0.55); }
+.drinks-cta.cyan .drinks-cta-link { color: var(--cyan); }
+.panel-stack { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.panel textarea.input, .panel .input { font-size: 14px; }
+.lines-table { min-width: 560px !important; }
+.lines-table td.narrow { width: 80px; }
+.lines-table td.narrow-2 { width: 120px; }
+.invoice-totals p { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 15px; }
+.invoice-totals .grand { color: var(--text); font-weight: 700; font-size: 20px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
+.invoice-totals .btn { justify-self: stretch; margin-top: 6px; }
+.proof-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.proof-grid li { display: grid; gap: 4px; min-width: 0; }
+.proof-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #1b1d22; }
+.proof-grid span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.bg-progress { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); font-size: 14px; }
+.bg-stage { border-radius: 12px; overflow: hidden; display: grid; place-items: center; max-width: 100%; }
+.bg-stage canvas, .bg-stage img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; }
+.bg-stage.checker { background: repeating-conic-gradient(#2a2c31 0% 25%, #1b1d22 0% 50%) 50% / 22px 22px; }
+.bg-stage canvas { box-shadow: none; background: transparent; border-radius: 0; }
+.bg-color { width: 60px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; background: transparent; padding: 2px; margin-top: 6px; }

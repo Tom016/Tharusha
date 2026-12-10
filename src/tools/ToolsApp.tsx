@@ -93,7 +93,7 @@ export default function ToolsApp() {
               {categories.map((c) => (
                 <button
                   key={c.id}
-                  className={`filter-chip ${filter === c.id ? 'on' : ''}`}
+                  className={`filter-chip ${c.id === 'pro' ? 'is-pro' : ''} ${filter === c.id ? 'on' : ''}`}
                   aria-pressed={filter === c.id}
                   onClick={() => setFilter(c.id)}
                 >
@@ -115,7 +115,7 @@ export default function ToolsApp() {
             >
               <span className="tool-card-top">
                 <ToolIcon d={t.icon} />
-                {t.pro ? <span className="pro-badge">PRO</span> : <span className="tool-num">{String(tools.indexOf(t) + 1).padStart(2, '0')}</span>}
+                {t.pro ? <span className="pro-badge">PRO</span> : <span className="free-badge">FREE</span>}
               </span>
               <span className="tool-name">{t.name}</span>
               <span className="tool-blurb">{t.blurb}</span>
