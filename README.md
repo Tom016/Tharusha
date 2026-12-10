@@ -1,8 +1,16 @@
 # Tharusha Fernando · Portfolio & booking site
 
-A one-page site for networking, PC builds, web development, photography and private bartending in Rome.
+A portfolio site for networking, PC builds, web development, photography and private bartending in Rome.
 Built with Vite, React, TypeScript, GSAP ScrollTrigger and Lenis. It builds to plain static files with
 relative paths, so the same build works on localhost, GitHub Pages and a custom domain.
+
+It is a Vite multi-page app with two entry points (see `vite.config.ts`):
+
+- `index.html`: the portfolio (`src/main.tsx`).
+- `tools.html`: the Free Tools page (`src/tools/main.tsx`), linked from the navbar.
+
+Both pages share the design tokens in `src/styles/tokens.css`. Tool libraries (pdf-lib, qrcode, exifr) are only
+imported from `src/tools/`, so they never load on the home page.
 
 ## Run it locally
 
@@ -39,11 +47,32 @@ npm run preview    # serves dist/ at http://localhost:4173
 
 Keep paths without a leading slash (`images/...`, not `/images/...`) so they keep working on GitHub Pages.
 
+## Free Tools page
+
+Six utilities that run entirely in the browser. No files are uploaded, and nothing needs special server
+headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded chunk in
+`src/tools/workspaces/`, so a library only downloads when someone opens the tool that uses it.
+
+| Tool | Built with |
+| --- | --- |
+| Image Optimizer & WebP Converter | HTML5 Canvas |
+| Photo EXIF Viewer & Stripper | exifr to read; lossless byte-level strip (`stripMetadata.ts`) |
+| PDF Merger & Splitter | pdf-lib |
+| Wi-Fi & URL QR Code Generator | qrcode |
+| Password & SHA-256 Hash Generator | Web Crypto API |
+| Event Drink & Ice Calculator | plain TypeScript; the CTA links to `index.html?service=bar#contact` |
+
+To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`.
+Link straight to a tool with its id, for example `tools.html#qr`.
+
 ## Booking flow
 
 Visitors pick one or more services, add their name, an optional date and details, then send a pre-filled
 message by WhatsApp (`wa.me`) or email (`mailto:`). Nothing is sent to a server. To add a form service later
 (Web3Forms or Formspree), add a third button in `src/components/Booking.tsx` that posts the same `message`.
+
+Other pages can link to the booking section with a service preselected: `index.html?service=bar#contact`
+(service ids are in `src/data/services.ts`).
 
 ## Publish on GitHub Pages
 

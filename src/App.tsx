@@ -7,11 +7,21 @@ import Gallery from './components/Gallery'
 import Booking from './components/Booking'
 import Footer from './components/Footer'
 import { initSmoothScroll, gsap, ScrollTrigger, prefersReducedMotion } from './lib/motion'
+import { bookService } from './lib/events'
+import { serviceById, type ServiceId } from './data/services'
 
 export default function App() {
   useEffect(() => {
     initSmoothScroll()
-    if (prefersReducedMotion()) return
+    // Deep links from other pages (e.g. tools.html): index.html?service=bar#contact
+    // scrolls to the booking section with that service preselected.
+    const hash = window.location.hash.slice(1)
+    let deepLink: number | undefined
+    if (hash === 'contact' || hash === 'book') {
+      const id = new URLSearchParams(window.location.search).get('service')
+      deepLink = window.setTimeout(() => bookService(id && serviceById(id) ? (id as ServiceId) : undefined), 350)
+    }
+    if (prefersReducedMotion()) return () => window.clearTimeout(deepLink)
     const ctx = gsap.context(() => {
       gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
         gsap.to(el, {
@@ -27,6 +37,7 @@ export default function App() {
     const refresh = () => ScrollTrigger.refresh()
     window.addEventListener('load', refresh)
     return () => {
+      window.clearTimeout(deepLink)
       ctx.revert()
       window.removeEventListener('load', refresh)
     }

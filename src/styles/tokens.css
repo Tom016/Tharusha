@@ -1,0 +1,33 @@
+/* Design tokens shared by every page (index.html and tools.html).
+   Obsidian background, slate surfaces, cyan + amber accents,
+   Inter Tight / Inter / JetBrains Mono, and the glass card surface. */
+:root {
+  --bg: #0a0a0c;
+  --bg-2: #0f1013;
+  --panel: #14161a;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #f5f5f7;
+  --muted: #a1a1aa;
+  --dim: #6b6b75;
+  --cyan: #4fd1ff;
+  --amber: #ffb547;
+  --glass: rgba(255, 255, 255, 0.05);
+  --radius: 22px;
+  --radius-sm: 14px;
+  --font-display: 'Inter Tight', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pad: clamp(20px, 5vw, 72px);
+  --max: 1240px;
+}
+
+/* Glassmorphism card */
+.glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-radius: var(--radius);
+}

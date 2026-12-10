@@ -43,6 +43,9 @@ export default function Nav() {
             ))}
           </ul>
         </nav>
+        <a href="./tools.html" className="nav-tools">
+          Free Tools
+        </a>
         <button className="btn btn-primary nav-cta" onClick={() => bookService()}>Book a service</button>
         <button
           className="nav-burger"
@@ -57,6 +60,7 @@ export default function Nav() {
         {items.map((it) => (
           <a key={it.id} href={`#${it.id}`} onClick={go(it.id)}>{it.label}</a>
         ))}
+        <a href="./tools.html" className="nav-sheet-tools">Free Tools <span aria-hidden="true">→</span></a>
       </div>
     </header>
   )
