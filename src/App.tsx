@@ -6,7 +6,7 @@ import Bento from './components/Bento'
 import Gallery from './components/Gallery'
 import Booking from './components/Booking'
 import Footer from './components/Footer'
-import { initSmoothScroll, gsap, ScrollTrigger, prefersReducedMotion } from './lib/motion'
+import { initSmoothScroll, gsap, ScrollTrigger, prefersReducedMotion, scrollToId } from './lib/motion'
 import { bookService } from './lib/events'
 import { serviceById, type ServiceId } from './data/services'
 
@@ -20,6 +20,9 @@ export default function App() {
     if (hash === 'contact' || hash === 'book') {
       const id = new URLSearchParams(window.location.search).get('service')
       deepLink = window.setTimeout(() => bookService(id && serviceById(id) ? (id as ServiceId) : undefined), 350)
+    } else if (hash && /^[\w-]+$/.test(hash)) {
+      // e.g. index.html#services from tools.html: wait for layout, then scroll.
+      deepLink = window.setTimeout(() => scrollToId(hash), 350)
     }
     if (prefersReducedMotion()) return () => window.clearTimeout(deepLink)
     const ctx = gsap.context(() => {

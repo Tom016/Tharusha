@@ -64,9 +64,18 @@ headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded ch
 
 | Subnet, CIDR & Local IP Planner | plain TypeScript (`subnet.ts`) |
 | Social Media Aspect Ratio & Frame Studio | HTML5 Canvas |
+| PC Wattage & Bottleneck Estimator | plain TypeScript; CTA links to `index.html#services` |
+| Quick Freelance Quote & Invoice PDF Generator | pdf-lib |
 | **PRO** Cocktail & Event Bar Costing Calculator | pdf-lib (PDF) + CSV |
 | **PRO** Home Network & Homelab Audit Report Builder | pdf-lib (PDF) |
 | **PRO** Batch Event Photo Watermark & Web Optimizer | Canvas + jszip |
+| **PRO** Client Photo Proofing & Selection Sheet | self-contained HTML gallery + pdf-lib contact sheet |
+| **PRO** HD Background Remover & Product Studio | transformers.js (Apache-2.0) + BiRefNet-lite (MIT) |
+
+The background remover downloads its AI model (`onnx-community/BiRefNet_lite-ONNX`, fp16, about 115 MB) from
+Hugging Face the first time someone uses it; the browser caches it afterwards. It uses WebGPU when available
+and falls back to WebAssembly (slower). Photos never leave the device. The ONNX runtime `.wasm` (~27 MB) is
+emitted into `dist/assets` but is only fetched when the remover runs.
 
 To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`
 (`pro: true` marks it PRO; wrap its download in `<ProExportButton>`).
