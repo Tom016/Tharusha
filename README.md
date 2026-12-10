@@ -49,7 +49,7 @@ Keep paths without a leading slash (`images/...`, not `/images/...`) so they kee
 
 ## Free Tools page
 
-Six utilities that run entirely in the browser. No files are uploaded, and nothing needs special server
+Free and PRO utilities that run entirely in the browser. No files are uploaded, and nothing needs special server
 headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded chunk in
 `src/tools/workspaces/`, so a library only downloads when someone opens the tool that uses it.
 
@@ -62,7 +62,42 @@ headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded ch
 | Password & SHA-256 Hash Generator | Web Crypto API |
 | Event Drink & Ice Calculator | plain TypeScript; the CTA links to `index.html?service=bar#contact` |
 
-To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`.
+| Subnet, CIDR & Local IP Planner | plain TypeScript (`subnet.ts`) |
+| Social Media Aspect Ratio & Frame Studio | HTML5 Canvas |
+| **PRO** Cocktail & Event Bar Costing Calculator | pdf-lib (PDF) + CSV |
+| **PRO** Home Network & Homelab Audit Report Builder | pdf-lib (PDF) |
+| **PRO** Batch Event Photo Watermark & Web Optimizer | Canvas + jszip |
+
+To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`
+(`pro: true` marks it PRO; wrap its download in `<ProExportButton>`).
+
+### PRO unlocks (Creem license keys)
+
+PRO tools are free to use and preview; only the final export opens the **Unlock Pro Export** modal. Two
+Creem products are supported, and the tier is detected from the key's product id:
+
+- **One-Time Pass** (€5): one Pro export, then the pass is marked `consumed` and spent.
+- **Lifetime Pro** (€24): unlimited exports, remembered in `localStorage`, silently re-validated every 24 hours.
+
+Settings live in `src/data/proConfig.ts`; the logic is in `src/utils/licenseManager.ts`.
+
+**Test mode** (`testMode: true`, the default) needs no account or network:
+`CREEM-TEST-ONCE-2026` unlocks a single export, `CREEM-TEST-PRO-2026` unlocks everything and survives reloads.
+Use the navbar pill → *Deactivate on this device* to reset.
+
+**Going live**
+
+1. In Creem, create the two products with license keys enabled. Copy their product ids and checkout links into
+   `proConfig.ts`.
+2. Creem's license API requires your **secret** API key, which must never be in this static site. Deploy
+   `serverless/creem-license-proxy.js` as a Cloudflare Worker (instructions at the top of the file) and set
+   `licenseApiBase` to its URL.
+3. Set `testMode: false`, commit and push.
+
+Note: on a static site the gate runs in the visitor's browser, so a determined user could bypass it. It keeps
+honest buyers honest; it isn't DRM. For a pass that can't be reused on a second browser, set the One-Time
+product's activation limit to 1 in Creem and `oneTimeSpendMode: 'keep-activation'` (Creem's deactivate frees
+the slot, which would allow the same key to be activated again).
 Link straight to a tool with its id, for example `tools.html#qr`.
 
 ## Booking flow

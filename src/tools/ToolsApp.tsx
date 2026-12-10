@@ -1,5 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { categories, toolById, tools, type Category } from './registry'
+import { categories, toolById, tools, type Filter } from './registry'
+import { ProProvider } from './pro/ProContext'
+import ProStatus from './pro/ProStatus'
 import ToolIcon from './ToolIcon'
 
 const readHash = () => {
@@ -8,7 +10,7 @@ const readHash = () => {
 }
 
 export default function ToolsApp() {
-  const [filter, setFilter] = useState<Category | 'all'>('all')
+  const [filter, setFilter] = useState<Filter>('all')
   const [active, setActive] = useState<string | null>(readHash)
   const [scrolled, setScrolled] = useState(false)
   const workspace = useRef<HTMLElement>(null)
@@ -45,11 +47,11 @@ export default function ToolsApp() {
     history.replaceState(null, '', window.location.pathname + window.location.search)
   }
 
-  const visible = tools.filter((t) => filter === 'all' || t.category === filter)
+  const visible = tools.filter((t) => filter === 'all' || (filter === 'pro' ? t.pro : t.category === filter))
   const current = active ? toolById(active) : undefined
 
   return (
-    <>
+    <ProProvider>
       <a className="skip-link" href="#tools">Skip to tools</a>
       <header className={`nav tools-nav ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="nav-inner glass">
@@ -61,9 +63,13 @@ export default function ToolsApp() {
             <span className="nav-mark">TH</span>
             <span className="nav-name">Free Tools</span>
           </a>
-          <span className="private-badge" title="Every tool runs on your device. Files are never uploaded.">
-            <span className="private-dot" aria-hidden="true" />
-            100% Browser-Based · Private
+          <span className="nav-right">
+            <span className="private-badge" title="Every tool runs on your device. Files are never uploaded.">
+              <span className="private-dot" aria-hidden="true" />
+              <span className="badge-long">100% Browser-Based · Private</span>
+              <span className="badge-short">Private</span>
+            </span>
+            <ProStatus />
           </span>
         </div>
       </header>
@@ -76,7 +82,8 @@ export default function ToolsApp() {
           </h1>
           <p className="lead">
             Utilities I reach for every week, rebuilt to run entirely in your browser. Your photos, PDFs and passwords
-            never leave your device, and nothing is tracked.
+            never leave your device, and nothing is tracked. <span className="amber-text">PRO</span> tools are free to try; only
+            their final export needs a pass.
           </p>
         </section>
 
@@ -108,11 +115,11 @@ export default function ToolsApp() {
             >
               <span className="tool-card-top">
                 <ToolIcon d={t.icon} />
-                <span className="tool-num">0{tools.indexOf(t) + 1}</span>
+                {t.pro ? <span className="pro-badge">PRO</span> : <span className="tool-num">{String(tools.indexOf(t) + 1).padStart(2, '0')}</span>}
               </span>
               <span className="tool-name">{t.name}</span>
               <span className="tool-blurb">{t.blurb}</span>
-              <span className="tool-tech">{t.tech}</span>
+              <span className="tool-tech">{t.pro ? `${t.tech} · free preview` : t.tech}</span>
             </button>
           ))}
         </section>
@@ -130,7 +137,9 @@ export default function ToolsApp() {
                 <div className="workspace-title">
                   <ToolIcon d={current.icon} />
                   <div>
-                    <h2 className="display">{current.name}</h2>
+                    <h2 className="display">
+                      {current.name} {current.pro && <span className="pro-badge">PRO</span>}
+                    </h2>
                     <p>{current.blurb}</p>
                   </div>
                 </div>
@@ -155,6 +164,6 @@ export default function ToolsApp() {
         </p>
         <p className="tools-footer-dim">© {new Date().getFullYear()} · No cookies, no analytics, no uploads.</p>
       </footer>
-    </>
+    </ProProvider>
   )
 }

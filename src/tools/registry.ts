@@ -1,11 +1,15 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 
-export type Category = 'image' | 'documents' | 'sharing' | 'security' | 'events'
+export type Category = 'image' | 'documents' | 'network' | 'sharing' | 'security' | 'events'
 
-export const categories: { id: Category | 'all'; label: string }[] = [
+export type Filter = Category | 'all' | 'pro'
+
+export const categories: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All tools' },
+  { id: 'pro', label: 'PRO' },
   { id: 'image', label: 'Image' },
   { id: 'documents', label: 'Documents' },
+  { id: 'network', label: 'Network' },
   { id: 'sharing', label: 'Sharing' },
   { id: 'security', label: 'Security' },
   { id: 'events', label: 'Events' },
@@ -19,6 +23,8 @@ export type Tool = {
   accent: 'cyan' | 'amber'
   tech: string
   icon: string
+  /** Pro tools can be previewed freely; only their export is gated. */
+  pro?: boolean
   // Each workspace is its own chunk, so a library like pdf-lib only
   // downloads when someone opens the tool that needs it.
   Workspace: LazyExoticComponent<ComponentType>
@@ -40,7 +46,7 @@ export const tools: Tool[] = [
     name: 'Photo EXIF Viewer & Stripper',
     blurb: 'Inspect camera, lens and GPS metadata, then save a clean copy with every tag removed.',
     category: 'image',
-    accent: 'amber',
+    accent: 'cyan',
     tech: 'exifr · lossless strip',
     icon: 'M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7',
     Workspace: lazy(() => import('./workspaces/ExifTool')),
@@ -60,7 +66,7 @@ export const tools: Tool[] = [
     name: 'Wi-Fi & URL QR Code Generator',
     blurb: 'Make crisp PNG or SVG QR codes for links, text, or instant Wi-Fi login for guests.',
     category: 'sharing',
-    accent: 'amber',
+    accent: 'cyan',
     tech: 'qrcode',
     icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2M14 18h2v2M18 18h2v2',
     Workspace: lazy(() => import('./workspaces/QrTool')),
@@ -80,10 +86,63 @@ export const tools: Tool[] = [
     name: 'Event Drink & Ice Calculator',
     blurb: 'Plan a private party: how many drinks, bottles and kilos of ice for your guests and hours.',
     category: 'events',
-    accent: 'amber',
+    accent: 'cyan',
     tech: 'Bartender’s rules of thumb',
     icon: 'M5 4h14l-6 8v6l3 2H8l3-2v-6zM8 8h8',
     Workspace: lazy(() => import('./workspaces/DrinkCalculator')),
+  },
+  {
+    id: 'subnet',
+    name: 'Subnet, CIDR & Local IP Planner',
+    blurb: 'Masks, network and broadcast addresses, usable host ranges and a ready-made LAN plan for homelabs and small offices.',
+    category: 'network',
+    accent: 'cyan',
+    tech: 'IPv4 maths',
+    icon: 'M12 3v4M12 17v4M5 12H3M21 12h-2M7 7h10v10H7zM10 10h4v4h-4z',
+    Workspace: lazy(() => import('./workspaces/SubnetPlanner')),
+  },
+  {
+    id: 'frame',
+    name: 'Social Media Aspect Ratio & Frame Studio',
+    blurb: 'Fit any photo to Instagram 4:5, 1:1 or 9:16 with blurred-photo or solid padding, then export in high resolution.',
+    category: 'image',
+    accent: 'cyan',
+    tech: 'HTML5 Canvas',
+    icon: 'M4 4h16v16H4zM8 7h8v10H8z',
+    Workspace: lazy(() => import('./workspaces/FrameStudio')),
+  },
+  {
+    id: 'bar-costing',
+    name: 'Cocktail & Event Bar Costing Calculator',
+    blurb: 'Bottle prices, volumes and pours in; per-drink cost, menu prices, margins and a PDF/CSV shopping list out.',
+    category: 'events',
+    accent: 'amber',
+    tech: 'PDF + CSV export',
+    icon: 'M4 4h16M6 4l1.5 15a1.5 1.5 0 0 0 1.5 1.3h6a1.5 1.5 0 0 0 1.5-1.3L18 4M9 10h6M12 13v4',
+    pro: true,
+    Workspace: lazy(() => import('./workspaces/BarCosting')),
+  },
+  {
+    id: 'network-audit',
+    name: 'Home Network & Homelab Audit Report Builder',
+    blurb: 'Document routers, VLANs and devices, score a security checklist, and export a client-ready PDF report.',
+    category: 'network',
+    accent: 'amber',
+    tech: 'PDF report',
+    icon: 'M3 5h18v6H3zM3 13h18v6H3zM7 8h.01M7 16h.01M11 8h6M11 16h6',
+    pro: true,
+    Workspace: lazy(() => import('./workspaces/NetworkAudit')),
+  },
+  {
+    id: 'watermark',
+    name: 'Batch Event Photo Watermark & Web Optimizer',
+    blurb: 'Drop a whole shoot, stamp a corner watermark, convert to WebP or JPG and download everything as one .zip.',
+    category: 'image',
+    accent: 'amber',
+    tech: 'Canvas + jszip',
+    icon: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M14 8h4M16 6v4',
+    pro: true,
+    Workspace: lazy(() => import('./workspaces/BatchWatermark')),
   },
 ]
 
