@@ -6,11 +6,13 @@ import { SITE_URL } from './site.config.ts'
 // Multi-page app: index.html is the portfolio, tools.html is the Free Tools page, legal.html holds the
 // privacy notice, terms and refund policy. Each page gets its own bundle, so the tool libraries
 // (pdf-lib, qrcode, exifr) never load on the home page.
-// base: './' keeps every asset path relative, so the same build works on
-// localhost, a GitHub Pages project URL and a custom domain.
+// base: '/' serves every asset and page (/, /tools.html, /legal.html) from the root of a custom domain,
+// which is how Cloudflare Pages hosts the site. The GitHub Pages workflow still builds with BASE_PATH=./
+// because that copy lives in a /Tharusha/ subfolder.
 
 const site = SITE_URL.replace(/\/+$/, '')
-const pages = ['', 'tools.html', 'legal.html']
+// Extensionless page URLs: Cloudflare Pages redirects /tools.html to /tools, and GitHub Pages serves both.
+const pages = ['', 'tools', 'legal']
 
 /** Fills %SITE_URL% in the HTML pages and writes robots.txt and sitemap.xml for the configured address. */
 function siteUrl(): Plugin {
@@ -30,7 +32,7 @@ function siteUrl(): Plugin {
 }
 
 export default defineConfig({
-  base: './',
+  base: process.env.BASE_PATH || '/',
   plugins: [react(), siteUrl()],
   build: {
     rollupOptions: {

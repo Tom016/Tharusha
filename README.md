@@ -58,7 +58,7 @@ Keep paths without a leading slash (`images/...`, not `/images/...`) so they kee
 ## Free Tools page
 
 Free and PRO utilities that run entirely in the browser. No files are uploaded, and nothing needs special server
-headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded chunk in
+headers, so they work on any static host (Cloudflare Pages, GitHub Pages) as-is. Each tool is its own lazy-loaded chunk in
 `src/tools/workspaces/`, so a library only downloads when someone opens the tool that uses it.
 
 | Tool | Built with |
@@ -68,10 +68,11 @@ headers, so they work on GitHub Pages as-is. Each tool is its own lazy-loaded ch
 | PDF Merger & Splitter | pdf-lib |
 | Wi-Fi & URL QR Code Generator | qrcode |
 | Password & SHA-256 Hash Generator | Web Crypto API |
-| Event Drink & Ice Calculator | plain TypeScript; the CTA links to `index.html?service=bar#contact` |
-
+| Dev & Sysadmin Quick Workbench | JSON, Base64/URL, JWT decode, SHA-256 + UUID v4 via Web Crypto API |
+| Party Drink, Ice & Glassware Calculator | plain TypeScript (vibe + season rules); CTA links to `index.html#services` |
 | Subnet, CIDR & Local IP Planner | plain TypeScript (`subnet.ts`) |
 | Social Media Aspect Ratio & Frame Studio | HTML5 Canvas |
+| Social Safe-Zone & Aspect Ratio Framer | Canvas; single PNG free, all-format .zip is a PRO export (jszip) |
 | PC Wattage & Bottleneck Estimator | plain TypeScript; CTA links to `index.html#services` |
 | Quick Freelance Quote & Invoice PDF Generator | pdf-lib |
 | **PRO** Cocktail & Event Bar Costing Calculator | pdf-lib (PDF) + CSV |
@@ -146,24 +147,32 @@ Other pages can link to the booking section with a service preselected: `index.h
    `.github/workflows/deploy.yml` builds and publishes the site on every push to `main`.
 4. The site appears at `https://tom016.github.io/Tharusha/`.
 
-## Connect a custom domain
+## Deploy on Cloudflare Pages (custom domain)
+
+The build uses `base: '/'`, so every asset and page resolves from the root of the domain: `/`, `/tools`
+(Cloudflare redirects `/tools.html` there), `/legal`, and `404.html` for missing paths.
 
 1. Set `SITE_URL` in `site.config.ts` to the new address (for example `https://tharushafernando.com`, no trailing
-   slash), and create a file `public/CNAME` containing only the domain, for example `tharushafernando.com`.
-   Commit and push.
-2. At your domain registrar, add DNS records:
-   - Apex domain (`tharushafernando.com`): four `A` records pointing to `185.199.108.153`, `185.199.109.153`,
-     `185.199.110.153` and `185.199.111.153`.
-   - `www` subdomain: a `CNAME` record pointing to `tom016.github.io`.
-3. In **Settings → Pages**, enter the domain under **Custom domain** and tick **Enforce HTTPS** once the
-   certificate is ready (this can take up to an hour).
-
-4. Add the domain (with and without `www`) to `ALLOWED_ORIGINS` in the Cloudflare Worker, or PRO key checks
+   slash). Commit and push. This fills `og:url`, `og:image`, canonical links, `robots.txt` and `sitemap.xml`.
+2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick `Tom016/Tharusha`, then:
+   - Framework preset: **Vite** (or None)
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Production branch: `main`
+   Node 22 is picked up from `.node-version`.
+3. In the new Pages project, open **Custom domains → Set up a custom domain** and add the apex domain and `www`.
+   If the domain's DNS is on Cloudflare the records are created for you; otherwise add the `CNAME` it shows.
+4. Add the domain (with and without `www`) to `ALLOWED_ORIGINS` in the Creem license Worker, or PRO key checks
    will be refused.
-5. Paste the homepage into a link previewer (for example the LinkedIn Post Inspector) to refresh cached previews.
+5. Paste the homepage and `/tools` into a link previewer (for example the LinkedIn Post Inspector) to refresh
+   cached previews.
 
-Everything else keeps working without changes, because every asset path is relative. `robots.txt` only takes
-effect at a domain's root, so it starts working once the custom domain is live.
+`public/_headers` sets long-lived caching for the hashed files in `/assets/` and a few safe security headers on
+Cloudflare. GitHub Pages ignores it.
+
+The GitHub Pages workflow keeps deploying to `https://tom016.github.io/Tharusha/` until you turn it off: it builds
+with `BASE_PATH=./` because that copy lives in a subfolder. Once the domain is live, either disable the workflow or
+leave it as a mirror.
 
 ## Notes
 

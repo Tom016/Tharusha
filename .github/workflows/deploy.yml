@@ -24,7 +24,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The GitHub Pages copy lives under /Tharusha/, so it keeps relative asset paths.
       - run: npm run build
+        env:
+          BASE_PATH: ./
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

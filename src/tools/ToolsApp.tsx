@@ -47,7 +47,7 @@ export default function ToolsApp() {
     history.replaceState(null, '', window.location.pathname + window.location.search)
   }
 
-  const visible = tools.filter((t) => filter === 'all' || (filter === 'pro' ? t.pro : t.category === filter))
+  const visible = tools.filter((t) => filter === 'all' || (filter === 'pro' ? t.pro || t.proExport : t.category === filter))
   const current = active ? toolById(active) : undefined
 
   return (
@@ -115,7 +115,14 @@ export default function ToolsApp() {
             >
               <span className="tool-card-top">
                 <ToolIcon d={t.icon} />
-                {t.pro ? <span className="pro-badge">PRO</span> : <span className="free-badge">FREE</span>}
+                {t.pro ? (
+                  <span className="pro-badge">PRO</span>
+                ) : (
+                  <span className="badges">
+                    <span className="free-badge">FREE</span>
+                    {t.proExport && <span className="pro-badge sm">+PRO</span>}
+                  </span>
+                )}
               </span>
               <span className="tool-name">{t.name}</span>
               <span className="tool-blurb">{t.blurb}</span>
