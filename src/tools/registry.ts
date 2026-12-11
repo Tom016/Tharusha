@@ -92,6 +92,17 @@ export const tools: Tool[] = [
     Workspace: lazy(() => import('./workspaces/CryptoTool')),
   },
   {
+    id: 'invite-maker',
+    name: 'Event Invite Link & RSVP Card Maker',
+    blurb: 'Design a glassy invitation, share it as one link, and collect RSVPs straight to your WhatsApp or inbox. Live countdown, maps and calendar built in.',
+    category: 'events',
+    accent: 'cyan',
+    tech: 'lz-string link · no server · PRO print pack',
+    icon: 'M4 7h16v12H4zM4 7l8 6 8-6M9 3h6M12 3v4',
+    proExport: true,
+    Workspace: lazy(() => import('./workspaces/InviteMaker')),
+  },
+  {
     id: 'drinks',
     name: 'Party Drink, Ice & Glassware Calculator',
     blurb: 'Guests, hours, vibe and season in; an exact shopping list of spirits, mixers, wine, ice, garnishes and glassware out.',
