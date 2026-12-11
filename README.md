@@ -8,6 +8,14 @@ It is a Vite multi-page app with two entry points (see `vite.config.ts`):
 
 - `index.html`: the portfolio (`src/main.tsx`).
 - `tools.html`: the Free Tools page (`src/tools/main.tsx`), linked from the navbar.
+- `legal.html`: privacy notice, terms of use and refund policy (`src/legal/`), linked from both footers and the
+  PRO checkout. Review it whenever you change hosting, prices or what the site collects.
+- `404.html`: shown by GitHub Pages for any missing page.
+
+The site's public address lives in **`site.config.ts`** (one line). It fills the share-preview tags (`og:image`,
+`og:url`, canonical) in the HTML and generates `robots.txt` and `sitemap.xml` at build time. Share images are
+`public/og/home.jpg` and `public/og/tools.jpg` (1200 × 630, under 300 KB so WhatsApp shows them).
+Fonts are bundled from `@fontsource` packages (`src/styles/fonts.css`), so no request goes to Google Fonts.
 
 Both pages share the design tokens in `src/styles/tokens.css`. Tool libraries (pdf-lib, qrcode, exifr) are only
 imported from `src/tools/`, so they never load on the home page.
@@ -106,6 +114,8 @@ Use the navbar pill → *Deactivate on this device* to reset.
    `serverless/creem-license-proxy.js` as a Cloudflare Worker (instructions at the top of the file) and set
    `licenseApiBase` to its URL.
 3. Set `testMode: false`, commit and push.
+4. In Creem, set the One-Time product's activation limit to **1**. The site already uses
+   `oneTimeSpendMode: 'keep-activation'`, so a spent One-Time key can't be activated again elsewhere.
 
 Note: on a static site the gate runs in the visitor's browser, so a determined user could bypass it. It keeps
 honest buyers honest; it isn't DRM. For a pass that can't be reused on a second browser, set the One-Time
@@ -138,7 +148,9 @@ Other pages can link to the booking section with a service preselected: `index.h
 
 ## Connect a custom domain
 
-1. Create a file `public/CNAME` containing only your domain, for example `tharushafernando.com`, then commit and push.
+1. Set `SITE_URL` in `site.config.ts` to the new address (for example `https://tharushafernando.com`, no trailing
+   slash), and create a file `public/CNAME` containing only the domain, for example `tharushafernando.com`.
+   Commit and push.
 2. At your domain registrar, add DNS records:
    - Apex domain (`tharushafernando.com`): four `A` records pointing to `185.199.108.153`, `185.199.109.153`,
      `185.199.110.153` and `185.199.111.153`.
@@ -146,7 +158,12 @@ Other pages can link to the booking section with a service preselected: `index.h
 3. In **Settings → Pages**, enter the domain under **Custom domain** and tick **Enforce HTTPS** once the
    certificate is ready (this can take up to an hour).
 
-No code changes are needed, because every asset path is relative.
+4. Add the domain (with and without `www`) to `ALLOWED_ORIGINS` in the Cloudflare Worker, or PRO key checks
+   will be refused.
+5. Paste the homepage into a link previewer (for example the LinkedIn Post Inspector) to refresh cached previews.
+
+Everything else keeps working without changes, because every asset path is relative. `robots.txt` only takes
+effect at a domain's root, so it starts working once the custom domain is live.
 
 ## Notes
 

@@ -84,6 +84,10 @@ export default function UnlockModal({ exportLabel, onClose, onUnlocked }: Props)
                 </div>
               ))}
             </div>
+            <p className="dim small pro-legal">
+              Secure checkout by Creem. By buying you agree to the <a href="./legal.html#terms" target="_blank" rel="noopener">terms</a> and{' '}
+              <a href="./legal.html#refunds" target="_blank" rel="noopener">refund policy</a>.
+            </p>
 
             <form className="pro-key" onSubmit={submit}>
               <label htmlFor="pro-key-input" className="ctrl-label">Already have a key? Enter License Key</label>

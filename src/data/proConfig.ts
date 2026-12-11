@@ -39,7 +39,7 @@ export const proConfig = {
    *  - 'keep-activation': leave the activation in place. With the product's activation limit set to 1 in Creem,
    *    any second activation is refused, which makes the pass truly single-use.
    */
-  oneTimeSpendMode: 'deactivate' as 'deactivate' | 'keep-activation',
+  oneTimeSpendMode: 'keep-activation' as 'deactivate' | 'keep-activation',
 
   /** Lifetime keys are re-checked silently at most this often. */
   revalidateHours: 24,

@@ -1,0 +1,18 @@
+.legal-top { max-width: 760px; padding: 28px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.legal-top a { color: var(--muted); font-size: 15px; }
+.legal-top a:hover { color: var(--text); }
+.legal-mark { font-family: var(--font-display); font-weight: 800; color: var(--text) !important; font-size: 18px !important; }
+.legal-toc { display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 8px; }
+.legal-toc a { border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted); }
+.legal-toc a:hover { color: var(--text); }
+.legal { max-width: 760px; padding-bottom: 96px; }
+.legal h1 { font-size: clamp(40px, 6vw, 64px); margin: 40px 0 8px; }
+.legal h2 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); letter-spacing: -0.02em; margin: 72px 0 12px; scroll-margin-top: 24px; }
+.legal h3 { font-size: 18px; margin: 28px 0 6px; }
+.legal p, .legal li { color: var(--muted); }
+.legal strong { color: var(--text); font-weight: 600; }
+.legal a { color: var(--cyan); }
+.legal a:hover { text-decoration: underline; }
+.legal ul { padding-left: 20px; }
+.legal li { margin: 6px 0; }
+.legal-updated { font-family: var(--font-mono); font-size: 13px; color: var(--dim); }

@@ -22,6 +22,13 @@ export default function Footer() {
             <a href={profile.links.github} {...external}>GitHub</a>
             <a href={profile.links.facebook} {...external}>Facebook</a>
           </div>
+          <div>
+            <p className="footer-h">Site</p>
+            <a href="./tools.html">Free Tools</a>
+            <a href="./legal.html#privacy">Privacy</a>
+            <a href="./legal.html#terms">Terms</a>
+            <a href="./legal.html#refunds">Refunds</a>
+          </div>
         </div>
       </div>
       <div className="wrap footer-base">
