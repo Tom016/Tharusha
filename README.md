@@ -70,6 +70,7 @@ headers, so they work on any static host (Cloudflare Pages, GitHub Pages) as-is.
 | Password & SHA-256 Hash Generator | Web Crypto API |
 | Dev & Sysadmin Quick Workbench | JSON, Base64/URL, JWT decode, SHA-256 + UUID v4 via Web Crypto API |
 | Party Drink, Ice & Glassware Calculator | plain TypeScript (vibe + season rules); CTA links to `index.html#services` |
+| Event Invite Link & RSVP Card Maker | lz-string link (`#invite=`), `.ics` builder, WhatsApp/mailto RSVP; printable QR card PNG + offline HTML is a PRO export |
 | Subnet, CIDR & Local IP Planner | plain TypeScript (`subnet.ts`) |
 | Social Media Aspect Ratio & Frame Studio | HTML5 Canvas |
 | Social Safe-Zone & Aspect Ratio Framer | Canvas; single PNG free, all-format .zip is a PRO export (jszip) |
@@ -89,6 +90,16 @@ cross-origin isolated, so on GitHub Pages it runs on one thread). The model only
 compressed in the browser first (JPG/PNG/WebP only). The model is loaded once per page and its tensors, canvases
 and blob URLs are released after each run. Photos never leave the device. The ONNX runtime `.wasm` (~27 MB) is
 emitted into `dist/assets` but is only fetched when the remover runs.
+
+### Event invites (`tools.html#invite=…`)
+
+The invite maker (`src/tools/workspaces/InviteMaker.tsx`) packs the event into the link itself, so there is no
+database and nothing to host: `tools.html#invite=<lz-string JSON>[.<photo as base64url>]`. The optional background
+photo is shrunk to about 9 KB on the host's device and appended raw, because lz-string would inflate image bytes.
+When `tools.html` opens with `#invite=` in the hash, `src/tools/main.tsx` renders the full-screen guest view
+(`src/tools/invite/GuestApp.tsx`) instead of the tool grid. Everything read from a link is validated and clamped
+in `decodeInvite()` (`src/tools/invite/model.ts`). RSVPs open WhatsApp (`wa.me`) or a `mailto:` draft addressed to
+the host; nothing is stored. The PRO pack's QR code uses the photo-free link so it stays scannable on paper.
 
 To add a tool, create a component in `src/tools/workspaces/` and add an entry to `src/tools/registry.ts`
 (`pro: true` marks it PRO; wrap its download in `<ProExportButton>`).
