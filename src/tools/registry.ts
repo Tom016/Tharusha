@@ -23,6 +23,8 @@ export type Tool = {
   icon: string
   /** Pro tools can be previewed freely; only their export is gated. */
   pro?: boolean
+  /** Free tool with one extra Pro export (listed under the PRO filter too). */
+  proExport?: boolean
   // Each workspace is its own chunk, so a library like pdf-lib only
   // downloads when someone opens the tool that needs it.
   Workspace: LazyExoticComponent<ComponentType>
@@ -70,6 +72,16 @@ export const tools: Tool[] = [
     Workspace: lazy(() => import('./workspaces/QrTool')),
   },
   {
+    id: 'dev-workbench',
+    name: 'Dev & Sysadmin Quick Workbench',
+    blurb: 'JSON pretty-print and validator, Base64 and URL encoding, a JWT inspector, SHA-256 hashes and UUID v4s in one card.',
+    category: 'tech',
+    accent: 'cyan',
+    tech: 'Web Crypto API · 100% local',
+    icon: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+    Workspace: lazy(() => import('./workspaces/DevWorkbench')),
+  },
+  {
     id: 'password-hash',
     name: 'Password & SHA-256 Hash Generator',
     blurb: 'Generate strong passwords and verify file checksums with your browser’s own crypto engine.',
@@ -81,8 +93,8 @@ export const tools: Tool[] = [
   },
   {
     id: 'drinks',
-    name: 'Event Drink & Ice Calculator',
-    blurb: 'Plan a private party: how many drinks, bottles and kilos of ice for your guests and hours.',
+    name: 'Party Drink, Ice & Glassware Calculator',
+    blurb: 'Guests, hours, vibe and season in; an exact shopping list of spirits, mixers, wine, ice, garnishes and glassware out.',
     category: 'events',
     accent: 'cyan',
     tech: 'Bartender’s rules of thumb',
@@ -108,6 +120,17 @@ export const tools: Tool[] = [
     tech: 'HTML5 Canvas',
     icon: 'M4 4h16v16H4zM8 7h8v10H8z',
     Workspace: lazy(() => import('./workspaces/FrameStudio')),
+  },
+  {
+    id: 'safe-zone',
+    name: 'Social Safe-Zone & Aspect Ratio Framer',
+    blurb: 'See exactly how a photo crops on Instagram feed and Stories, TikTok and LinkedIn, with the app’s UI safe-zones overlaid.',
+    category: 'image',
+    accent: 'cyan',
+    tech: 'Canvas · PNG free · PRO .zip pack',
+    icon: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M8 8h8v8H8z',
+    proExport: true,
+    Workspace: lazy(() => import('./workspaces/SafeZoneFramer')),
   },
   {
     id: 'pc-power',
