@@ -1,20 +1,44 @@
 import { resolve } from 'node:path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { SITE_URL } from './site.config.ts'
 
-// Multi-page app: index.html is the portfolio, tools.html is the Free Tools page.
-// Each page gets its own bundle, so the tool libraries (pdf-lib, qrcode, exifr)
-// never load on the home page.
+// Multi-page app: index.html is the portfolio, tools.html is the Free Tools page, legal.html holds the
+// privacy notice, terms and refund policy. Each page gets its own bundle, so the tool libraries
+// (pdf-lib, qrcode, exifr) never load on the home page.
 // base: './' keeps every asset path relative, so the same build works on
 // localhost, a GitHub Pages project URL and a custom domain.
+
+const site = SITE_URL.replace(/\/+$/, '')
+const pages = ['', 'tools.html', 'legal.html']
+
+/** Fills %SITE_URL% in the HTML pages and writes robots.txt and sitemap.xml for the configured address. */
+function siteUrl(): Plugin {
+  return {
+    name: 'site-url',
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', site) },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n` })
+      const urls = pages.map((p) => `  <url><loc>${site}/${p}</loc></url>`).join('\n')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sitemap.xml',
+        source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), siteUrl()],
   build: {
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         tools: resolve(import.meta.dirname, 'tools.html'),
+        legal: resolve(import.meta.dirname, 'legal.html'),
+        notFound: resolve(import.meta.dirname, '404.html'),
       },
     },
   },

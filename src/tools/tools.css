@@ -549,3 +549,6 @@ input[type='range']:disabled { opacity: 0.35; }
   max-width: 100%;
 }
 .bg-pill.amber { color: var(--amber); background: rgba(255, 181, 71, 0.08); border-color: rgba(255, 181, 71, 0.25); }
+.pro-legal { margin: 10px 0 0; text-align: center; }
+.pro-legal a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.tools-footer-dim a { color: var(--muted); }

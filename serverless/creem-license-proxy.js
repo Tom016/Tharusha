@@ -12,6 +12,8 @@
  * Vars (wrangler.toml [vars]):
  *   CREEM_API_BASE  = "https://test-api.creem.io"  (test) or "https://api.creem.io" (live)
  *   ALLOWED_ORIGINS = "https://tom016.github.io,http://localhost:5173,http://localhost:4173"
+ *   When the custom domain is live, add it here too, with and without www (for example
+ *   "https://tharushafernando.com,https://www.tharushafernando.com,..."). Origins have no trailing slash.
  * Then set proConfig.licenseApiBase to the Worker URL.
  */
 const PATHS = new Set(['/v1/licenses/activate', '/v1/licenses/validate', '/v1/licenses/deactivate'])

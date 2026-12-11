@@ -162,7 +162,11 @@ export default function ToolsApp() {
           Built by <a href="./index.html">Tharusha Fernando</a> in Rome. Need something bigger, like a network, a PC
           build, a website or a bartender for your event? <a href="./index.html#contact">Get in touch</a>.
         </p>
-        <p className="tools-footer-dim">© {new Date().getFullYear()} · No cookies, no analytics, no uploads.</p>
+        <p className="tools-footer-dim">
+          © {new Date().getFullYear()} · No cookies, no analytics, no uploads. ·{' '}
+          <a href="./legal.html#privacy">Privacy</a> · <a href="./legal.html#terms">Terms</a> ·{' '}
+          <a href="./legal.html#refunds">Refunds</a>
+        </p>
       </footer>
     </ProProvider>
   )
